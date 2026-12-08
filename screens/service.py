@@ -3,6 +3,9 @@ from dataclasses import asdict, dataclass
 
 from filmwire import (ApiError, JsonHandler, atomic, bind_server, call, database, identifier,
                       integer, key, origin_port)
+from dwell.peers import refresh_peer_bindings
+from dwell.service import handle_dwell
+from dwell.store import initialize_screen_dwell_store
 from proofs.revisions import FrozenRevision
 from screens.display import show_page
 from screens.history import read_history_prefix
@@ -59,10 +62,12 @@ def initialize_screen_store(db, station):
 
 class ScreenHandler(JsonHandler):
     def route(self, path, body):
+        station = self.app
+        if path == '/dwell':
+            return handle_dwell(station, body)
         if path not in ('/load', '/show', '/observe', '/history'):
             raise ApiError(404, 'unknown_route')
         session, screen = key(body, 'session'), key(body, 'screen')
-        station = self.app
         with database(station.database) as db:
             if path == '/observe':
                 return asdict(observe_current(db, station.session, station.screen, session, screen))
@@ -80,7 +85,11 @@ class ScreenHandler(JsonHandler):
                 cue = PageCue(incoming['session'], incoming['screen'], FrozenRevision(**incoming['page']))
             except (KeyError, TypeError) as exc:
                 raise ApiError(502, 'invalid_cue') from exc
-            return asdict(load_page(db, session, screen, revision, cue))
+            page = load_page(db, session, screen, revision, cue)
+            # Cache the registered peer origins so dwell measurement can reach
+            # the other screen directly while the console is disconnected.
+            refresh_peer_bindings(db, station)
+            return asdict(page)
 
 
 def serve_screen(path, session, screen, console_origin, port=0):
@@ -88,6 +97,7 @@ def serve_screen(path, session, screen, console_origin, port=0):
     station = ScreenStation(path, identifier(session), identifier(screen), console_origin)
     with database(path) as db:
         initialize_screen_store(db, station)
+        initialize_screen_dwell_store(db)
     return bind_server(ScreenHandler, station, port)
 
 

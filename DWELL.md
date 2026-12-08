@@ -12,6 +12,8 @@
 
 前屏待办返回 HTTP 202，正文的 `status` 为 `pending`、`evidence` 为 `null`。办妥返回 HTTP 200，`status` 为 `complete`，`evidence` 为持久完成的现场件。两种响应都含固定的 `policy`。`immediate` 下普通换页照常生效。`hold-side` 下，正在为本号守页的侧屏暂缓普通换走，当次请求返回 HTTP 202，放行后可重投。前屏正常换页和两屏显式中断换页在两种口径下均可照办。
 
+**本工程固定口径为 `immediate`**（见 `dwell/__init__.py` 的 `DWELL_POLICY`，每个 `/dwell` 响应都回带该值）：普通 `/show` 换页一律立即生效，`interrupt` 字段不改变这一行为，前屏换页与两屏显式中断换页始终可办。留读状态保存在前屏自己的库（`dwell_watches`），前屏经 `/load` 时从联调台 `/program` 缓存两屏 `origin`（`peer_bindings`），测时完成时直接读取侧屏 `/observe`；因此联调台断联（乃至其代理返回 503）期间仍可起测与办妥。正式签件由联调台 `/dwell-certify` 凭前屏持久现场件签发并保存在联调台库（`dwell_certificates`），联调台重开或前屏关闭后同号同参仍领回原签件。
+
 联调台已知测时号而证据不足时返回 HTTP 202，`status` 为 `pending`、`receipt` 为 `null`。签成时返回 HTTP 200，`status` 为 `signed`、`receipt` 为正式留读件。现场件和正式件均含 `session`、`watch_id`、`front`、`side`、`continuous_ms`。两屏出处各用原实显字段 `session`、`screen`、`occurrence`、`revision`。`continuous_ms` 是有据可查的连续整毫秒数，须至少为 3000。签发用该号持久完成的现场证据，原任次已经换走仍可签。
 
 成功后同号同参重投可领原结果。已登记号改目标、场次不符或证据串场返回 HTTP 409，未知号返回 HTTP 404。其余格式沿用原 API。留读件单独领取，原瞬时凭单及交班原件沿原入口办理。
@@ -24,4 +26,4 @@
 
 ## 运行入口
 
-现有 `.pointwise-runtime.json` 使用 `version` 为 1 的 `cli` 运行清单来编排本地 HTTP 演练。`setup` 是命令参数数组的列表，`verify` 和 `demo` 各是一条命令的参数数组。初始清单仍运行完整 V1 回归和原演示。`python3 -B dwell_scenarios.py baseline` 额外核对原瞬时签单与换页后的查询。新增入口接通后，`python3 -B dwell_scenarios.py feature` 可走上述留读与失答流程。场景通过 `station_clock.monotonic_ns()` 控制经过时间，不修改系统时钟。用同一时钟入口即可重跑临界点，现场仍由服务端取时。
+现有 `.pointwise-runtime.json` 使用 `version` 为 1 的 `cli` 运行清单来编排本地 HTTP 演练。`setup` 是命令参数数组的列表，`verify` 和 `demo` 各是一条命令的参数数组。初始清单仍运行完整 V1 回归和原演示。`python3 -B dwell_scenarios.py baseline` 额外核对原瞬时签单与换页后的查询。新增入口接通后，`python3 -B dwell_scenarios.py feature` 可走上述留读与失答流程；`python3 -B check_project.py` 的 `tests` 套件也已包含 `tests/test_dwell.py`（内含同一 feature 走查与临界点、冲突、404、重开复领用例）。场景通过 `station_clock.monotonic_ns()` 控制经过时间，不修改系统时钟。用同一时钟入口即可重跑临界点，现场仍由服务端取时。

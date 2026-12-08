@@ -134,7 +134,13 @@ class JsonHandler(BaseHTTPRequestHandler):
             self.log_error('SQLite operation failed: %s', exc)
             self.send_json(503, {'error': 'store_unavailable'})
         else:
-            self.send_json(200, result)
+            outcome = result
+            if (isinstance(outcome, tuple) and len(outcome) == 2
+                    and type(outcome[0]) is int):
+                status, payload = outcome
+            else:
+                status, payload = 200, outcome
+            self.send_json(status, payload)
 
     def send_json(self, status, result):
         payload = json_text(result).encode('utf-8')

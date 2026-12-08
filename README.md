@@ -34,6 +34,7 @@ python3 -B -m screens.service --database side.sqlite --port 8012 --session willo
 | `/cue` | `session`, `screen`, `revision` | 给屏端的 `session`, `screen`, `page`，其中 `page` 包含冻结原件 |
 | `/check` | `session`, `request_id`, `front`, `front_revision`, `side`, `side_revision` | `status` 为 `signed` 或 `pending`，对应 `receipt` 为固定原件或 `null` |
 | `/receipt` | `session`, `request_id` | 既有核验状态及原凭单 |
+| `/dwell-certify` | `session`, `watch_id` | 留读签发：证据不足 HTTP 202、`status` 为 `pending`、`receipt` 为 `null`；签成 HTTP 200、`status` 为 `signed`、`receipt` 为正式留读件 |
 | `/seal` | `session` | `status` 为 `sealed` 或 `pending`，对应 `handover` 为固定原件或 `null` |
 | `/read` | `seal_id` | 原交班件，含两屏实显与冻结出处，以及已签原凭单 |
 
@@ -53,7 +54,14 @@ python3 -B -m screens.service --database side.sqlite --port 8012 --session willo
 | `/show` | `session`, `screen`, `revision` | 本地实显结果及该屏实际任次 |
 | `/observe` | `session`, `screen` | 同次读取的 `session`, `screen`, `status`, `revision`, `occurrence` |
 | `/history` | `session`, `screen`, 可选 `through` | `session`, `screen`, `cut` 和 `appearances`。省略 `through` 取得该次读取的已提交完整历史，传非负整数取得不超过该任次的前缀 |
+| `/dwell` | `session`, `watch_id`, `action`（`start`/`finish`/`status`）；`start` 另传 `front_revision`、`side_revision` | 前屏留读办理。待办 HTTP 202：`{status:'pending', evidence:null, policy}`；办妥 HTTP 200：`{status:'complete', evidence:<现场件>, policy}`。同场只受理一个 `watch_id`，同号同参重投领原件，改参/串场 409，未知号 404 |
 
 领页失败保留本机缓存，领页本身不改变当前画面。已领页的 `/show` 可以断联执行。未领页报 `page_not_loaded`，未分配给本屏的领页报 `page_outside_playlist`。实显任次从 1 起随实际换页增长，连续显示同页沿用原任次，离开后再次显示分配新任次。`/observe` 的状态为 `observed`、`no_appearance` 或 `scope_mismatch`。联调台在屏端不可达时将该轮证据视为不足。其他屏端操作的场次或屏位不符时报 `scope_mismatch`。
 
 演示先显示前屏 `F1@1` 和侧屏 `S0@1`，再把侧屏切到 `S1@1`。这时开场核验签入前屏任次 1 和侧屏任次 2。之后前屏切到 `F2@1` 再回 `F1@1`，交班保留前屏三个任次和侧屏两个任次，原凭单仍指向前屏任次 1。完整回归还走错开观察、同号往返、断联、本地不合格换页、提交后失答、重开原号复领与收场材料缺失重试。
+
+## 无障碍留读（/dwell）
+
+放映员在前屏用 `/dwell` 为指定的两页冻结修订对办理留读，每场固定一个测时号 `watch_id`。同一对实显（`front`、`side` 各自的 `occurrence`）须连续共显至少 3000 毫秒；换走后亮回原稿会取得新的实显任次，必须用原测时号重新 `start` 测足。本工程固定并公开的换页口径为 `policy: "immediate"`：普通 `/show` 换页一律立即生效，前屏换页与两屏 `interrupt: true` 显式中断换页始终可办；每个 `/dwell` 响应都回带该 `policy`。
+
+`start` 登记目标并起测，`finish` 推进并判定，`status` 只查询不代办。证据不足返回 HTTP 202 且不带完成件；足时返回 HTTP 200 的 `evidence` 现场件，含 `session`、`watch_id`、`front`、`side`（各带原实显字段 `session`/`screen`/`occurrence`/`revision`）和有据可查的整数 `continuous_ms`（≥3000）。留读状态与现场件持久保存在前屏库；两屏互通时前屏直接观察侧屏，联调台断联也能起测和办妥。联调台恢复后用 `/dwell-certify` 凭该号持久完成的证据签发正式留读件，两屏已换页甚至前屏已关闭也照签；签发件与现场件同形并持久保存在联调台库。同号同参首办失答或服务重开后可领回原件，已登记号改目标或场次/证据串场返回 409，未知号返回 404。原 `/check` 瞬时核验、`/receipt` 凭单与 `/seal`、`/read` 交班流程保持不变。完整约定与请求样例见 `DWELL.md`，走查入口为 `python3 -B dwell_scenarios.py feature`。

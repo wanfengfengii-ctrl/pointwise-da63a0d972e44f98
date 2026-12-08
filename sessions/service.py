@@ -3,6 +3,8 @@ from dataclasses import asdict
 
 from filmwire import (ApiError, JsonHandler, atomic, bind_server, call, database, field,
                       integer, key)
+from dwell.certify import certify_dwell
+from dwell.store import initialize_console_dwell_store
 from handover.lookup import UnknownHandoverError, read_handover
 from handover.seal import seal_program
 from proofs.catalog import get_frozen_revision, list_frozen_revisions
@@ -58,6 +60,8 @@ class ConsoleHandler(JsonHandler):
             if path == '/receipt':
                 with atomic(db, write=False):
                     return lookup_certification(db, key(body, 'session'), key(body, 'request_id'))
+            if path == '/dwell-certify':
+                return certify_dwell(db, key(body, 'session'), key(body, 'watch_id'))
             if path == '/seal':
                 return seal_program(db, key(body, 'session'), request_history)
             if path == '/read':
@@ -71,6 +75,7 @@ class ConsoleHandler(JsonHandler):
 def serve_console(path, port=0):
     with database(path) as db:
         initialize_program_store(db)
+        initialize_console_dwell_store(db)
     return bind_server(ConsoleHandler, path, port)
 
 
