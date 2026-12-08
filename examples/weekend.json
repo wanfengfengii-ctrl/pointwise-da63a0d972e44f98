@@ -1,0 +1,11 @@
+{
+  "session": "willow-saturday",
+  "proofs": [
+    {"draft": "F1", "draft_revision": 1, "content": "柳桥短片集·开场", "language": "zh-Hans"},
+    {"draft": "F2", "draft_revision": 1, "content": "短片二·河岸来信", "language": "zh-Hans"},
+    {"draft": "S0", "draft_revision": 1, "content": "Welcome to the Willow Bridge screenings", "language": "en"},
+    {"draft": "S1", "draft_revision": 1, "content": "Opening notes and access information", "language": "en"}
+  ],
+  "front": {"screen": "hall-front", "playlist": ["F1@1", "F2@1"]},
+  "side": {"screen": "hall-side", "playlist": ["S0@1", "S1@1"]}
+}
